@@ -4,6 +4,10 @@ import { randomUUID } from 'node:crypto';
 const port = Number(process.env.POS_MOCK_PORT || 3030);
 const sessions = new Map();
 const sales = [];
+const customers = [
+  { id: randomUUID(), name: 'María Fernanda Torres', documentType: 'CC', document: '52123456', phone: '3001234567', email: 'maria@example.test', address: 'Bogotá', notes: '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+  { id: randomUUID(), name: 'Juan David Pérez', documentType: 'CC', document: '80111222', phone: '3105550199', email: '', address: '', notes: '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+];
 const idem = new Map();
 let nextNumber = 1;
 const products = [
@@ -38,6 +42,29 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.endsWith('/session') && req.method === 'DELETE') { sessions.delete(sid); return json(res, 200, { ok: true }, { 'set-cookie': 'posmock=; Path=/; Max-Age=0; SameSite=Lax' }); }
     if (!user) return fail(res, 401, 'Inicia sesión.');
+    if (url.pathname.endsWith('/customers') && req.method === 'GET') {
+      const query = (url.searchParams.get('q') || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-CO');
+      const norm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-CO');
+      const compact = value => norm(value).replace(/[.\s-]/g, '');
+      const filtered = customers.filter(customer => !query || norm(`${customer.name} ${customer.document} ${customer.phone}`).includes(query) || compact(customer.document).includes(compact(query)) || compact(customer.phone).includes(compact(query))).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      const page = Number(url.searchParams.get('page') || 1); const pageSize = Math.min(50, Number(url.searchParams.get('pageSize') || 20));
+      return json(res, 200, { customers: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length, page, pageSize });
+    }
+    if (url.pathname.endsWith('/customers') && req.method === 'POST') {
+      const body = await readBody(req); if (!String(body.name || '').trim()) return fail(res, 400, 'El nombre es obligatorio.');
+      const normalizeDocument = value => String(value || '').replace(/[.\s-]/g, '').toLocaleLowerCase('es-CO');
+      const duplicate = body.document && customers.find(customer => normalizeDocument(customer.document) === normalizeDocument(body.document));
+      if (duplicate) return json(res, 409, { error: 'Ya existe un cliente con ese documento.', customer: duplicate });
+      const now = new Date().toISOString(); const customer = { ...body, id: randomUUID(), createdAt: now, updatedAt: now }; customers.push(customer); return json(res, 201, { customer });
+    }
+    const customerMatch = url.pathname.match(/\/customers\/([^/]+)$/);
+    if (customerMatch && req.method === 'PATCH') {
+      const customer = customers.find(row => row.id === customerMatch[1]); if (!customer) return fail(res, 404, 'Cliente no encontrado.');
+      const body = await readBody(req); const normalizeDocument = value => String(value || '').replace(/[.\s-]/g, '').toLocaleLowerCase('es-CO');
+      const nextDocument = body.document ?? customer.document; const duplicate = nextDocument && customers.find(row => row.id !== customer.id && normalizeDocument(row.document) === normalizeDocument(nextDocument));
+      if (duplicate) return json(res, 409, { error: 'Ya existe un cliente con ese documento.', customer: duplicate });
+      Object.assign(customer, body, { updatedAt: new Date().toISOString() }); return json(res, 200, { customer });
+    }
     if (url.pathname.endsWith('/sales/products') && req.method === 'GET') return json(res, 200, products);
     if (url.pathname.endsWith('/public/catalog') && req.method === 'GET') return json(res, 200, { store: { name: store.name }, settings: { storeName: store.name, locationAddress: store.address, whatsappNumber: store.phone, logoUrl: store.logoUrl } });
     if (url.pathname.endsWith('/sales') && req.method === 'GET') {
@@ -52,9 +79,12 @@ const server = http.createServer(async (req, res) => {
       const unavailable = body.items.map(item => { const product = products.find(row => row.id === item.productId); return !product ? { productId: item.productId, available: 0, missing: true } : product.trackInventory && item.quantity > product.stock ? { productId: item.productId, available: product.stock } : null; }).filter(Boolean);
       if (unavailable.some(item => item.missing)) return fail(res, 404, 'Producto no disponible.', unavailable);
       if (unavailable.length) return fail(res, 409, 'Stock insuficiente.', unavailable);
+      const savedCustomer = body.customer.customerId ? customers.find(row => row.id === body.customer.customerId) : null;
+      if (body.customer.customerId && !savedCustomer) return fail(res, 404, 'Cliente no encontrado.');
+      const customerSnapshot = savedCustomer ? { id: savedCustomer.id, name: savedCustomer.name, document: savedCustomer.document || '', phone: savedCustomer.phone || '' } : { id: null, ...body.customer };
       const items = body.items.map(item => { const product = products.find(row => row.id === item.productId); if (product.trackInventory) product.stock -= item.quantity; return { productId: product.id, name: product.name, sku: product.sku, imageUrl: product.imageUrl, quantity: item.quantity, unitPrice: item.unitPrice, listPrice: product.price, subtotal: item.unitPrice * item.quantity }; });
       const total = items.reduce((sum, item) => sum + item.subtotal, 0); const received = body.paymentMethod === 'cash' ? Number(body.amountReceived) : total;
-      const sale = { id: randomUUID(), number: `V-${String(nextNumber++).padStart(6, '0')}`, createdAt: new Date().toISOString(), seller: { id: user.id, name: user.name }, customer: body.customer, items, total, paymentMethod: body.paymentMethod, amountReceived: received, change: Math.max(0, received - total), paymentReference: body.paymentReference || '', notes: body.notes || '', status: 'completed', voidedAt: null, voidedBy: null, voidReason: '' };
+      const sale = { id: randomUUID(), number: `V-${String(nextNumber++).padStart(6, '0')}`, createdAt: new Date().toISOString(), seller: { id: user.id, name: user.name }, customer: customerSnapshot, items, total, paymentMethod: body.paymentMethod, amountReceived: received, change: Math.max(0, received - total), paymentReference: body.paymentReference || '', notes: body.notes || '', status: 'completed', voidedAt: null, voidedBy: null, voidReason: '' };
       sales.unshift(sale); idem.set(body.clientRequestId, sale); return json(res, 201, { sale });
     }
     const voidMatch = url.pathname.match(/\/sales\/([^/]+)\/void$/);

@@ -309,3 +309,12 @@
   .pos-customers-table { min-width: 670px; }
   .pos-customers-pagination { flex-wrap: wrap; }
 }
+
+/* Imagenes de billetes y monedas (public/pos/dinero). Sin imagen queda el dibujo. */
+.pos-denomination .pos-bill-art .pos-bill-custom { object-fit:contain; background:#fff; }
+.pos-denomination .pos-bill-art:has(.pos-bill-custom.is-ready) { border-color:transparent; background:#fff; }
+.pos-denomination.coin { position:relative; flex-basis:58px; width:58px; height:58px; min-width:58px; }
+.pos-denomination.coin .pos-coin-custom { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; }
+.pos-denomination.coin .pos-coin-custom.is-ready { opacity:1; }
+.pos-denomination.coin:has(.pos-coin-custom.is-ready) { border-color:transparent!important; background:transparent!important; box-shadow:none!important; }
+.pos-denomination.coin:has(.pos-coin-custom.is-ready) b { visibility:hidden; }

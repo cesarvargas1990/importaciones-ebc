@@ -1527,3 +1527,10 @@
   .map-picker-frame { height:34dvh; min-height:210px; }
   .map-picker-actions > button { flex:1; }
 }
+.admin-nav-link { display:block; margin:8px 12px; padding:11px 12px; color:#1d5794; font-weight:700; text-decoration:none; border:1px solid #ced8e5; border-radius:7px; background:#fff; }
+.admin-seller-create { display:grid; grid-template-columns:repeat(3,minmax(130px,1fr)) auto; align-items:end; gap:12px; padding:16px; margin:12px 0; background:#fff; border:1px solid #d8e0eb; border-radius:12px; }
+.admin-seller-create label,.admin-seller-password { display:grid; gap:6px; color:#40526a; font-size:13px; font-weight:700; }
+.admin-seller-create input,.admin-seller-password input { width:100%; min-height:40px; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; }
+.admin-seller-password { min-width:180px; }
+.admin-sellers .admin-row { gap:14px; }
+@media(max-width:760px) { .admin-seller-create { grid-template-columns:1fr; } .admin-sellers .admin-row { align-items:stretch; flex-direction:column; } .admin-seller-password { min-width:0; } }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import './admin-fallback.css';
 import './admin-dashboard-enhancer.js';
 import HtmlEditor from './WysiwygEditor.jsx';

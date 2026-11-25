@@ -1534,3 +1534,17 @@
 .admin-seller-password { min-width:180px; }
 .admin-sellers .admin-row { gap:14px; }
 @media(max-width:760px) { .admin-seller-create { grid-template-columns:1fr; } .admin-sellers .admin-row { align-items:stretch; flex-direction:column; } .admin-seller-password { min-width:0; } }
+
+/* Keep the admin's semantic main/header independent from storefront element rules. */
+.admin-shell .admin-main { min-width:0; max-width:none; width:100%; margin:0; }
+.admin-shell .admin-top { position:relative!important; top:auto!important; height:auto!important; min-height:0!important; max-width:none!important; width:100%; margin:0 0 24px!important; padding:24px!important; display:flex!important; align-items:center!important; justify-content:space-between!important; gap:18px; background:#fffdfa!important; border:1px solid var(--border); border-radius:20px; box-shadow:0 8px 20px rgba(7,27,58,.04); }
+.admin-shell .admin-top>div { min-width:0; }
+.admin-shell .admin-top .admin-secondary { position:static!important; flex:0 0 auto; margin:0!important; }
+.admin-sellers .admin-row { grid-template-columns:minmax(180px,1fr) minmax(260px,1.7fr) auto; }
+.admin-sellers .admin-row-main { min-width:180px; overflow:visible; }
+.admin-sellers .admin-row-main strong,.admin-sellers .admin-row-main span { overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:anywhere; }
+@media(max-width:760px) {
+  .admin-shell .admin-top { align-items:flex-start!important; padding:18px!important; }
+  .admin-sellers .admin-row { grid-template-columns:minmax(0,1fr); }
+  .admin-sellers .admin-row-main { min-width:0; }
+}

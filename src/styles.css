@@ -1019,3 +1019,12 @@ main { max-width:1180px; margin:auto; padding:74px 5vw; }.section-head { display
   .seo-page header.seo-page-header:has(.seo-cart-button) { flex-wrap:nowrap; }
   .seo-page-header-actions:has(.seo-cart-button) > a { display:none; }
 }
+
+/* Carrusel automático de marcas. Sin la clase is-moving (movimiento reducido) queda la cuadrícula normal. */
+.brand-card-clone { display:none; }
+.brand-grid.is-moving { position:relative; display:flex; overflow-x:auto; scroll-snap-type:none; scrollbar-width:none; padding:6px 2px 18px; }
+.brand-grid.is-moving::-webkit-scrollbar { display:none; }
+.brand-grid.is-moving .brand-card { flex:0 0 140px; }
+.brand-grid.is-moving .brand-card-clone { display:flex; }
+.brand-grid.is-moving.is-static .brand-card-clone { display:none; }
+@media (max-width:560px) { .brand-grid.is-moving .brand-card { flex-basis:112px; } }

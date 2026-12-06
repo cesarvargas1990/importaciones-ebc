@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import SeoRoute, { productPath } from './SeoPages.jsx';
 import { DEFAULT_INSTAGRAM_URL } from './config.js';
 import { persistCart, readCart } from './cart-storage.js';
@@ -58,7 +58,51 @@ function LocationIcon() {
   return <svg className="footer-icon location-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" strokeWidth="2" /></svg>;
 }
 function productBrand(product, categories) { const category = categories.find(item => item.id === product.categoryId); return String(product.brand || brandAliases[category?.name] || (brandCategories.has(category?.name) ? category.name : '')).trim(); }
-function BrandStrip({ brands, onSelect }) { if (!brands.length) return null; return <section className="brand-section" aria-labelledby="brand-section-title"><div className="section-head"><div><p className="section-kicker">Marcas destacadas</p><h2 id="brand-section-title">Nuestras marcas</h2></div><button className="text-link" type="button" onClick={() => document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' })}>Ver todas las marcas →</button></div><div className="brand-grid">{brands.map(brand => <button className="brand-card" type="button" key={brand.name} onClick={() => onSelect(brand.name)}><>{brand.imageUrl ? <img className="brand-image" src={brand.imageUrl} alt={`Productos ${brand.name}`} /> : <span className="brand-monogram">{brand.name.slice(0, 2).toUpperCase()}</span>}</><strong>{brand.name}</strong><small>{brand.count} productos</small></button>)}</div></section>; }
+// Desplaza las marcas en bucle. Usa el scroll nativo para que también se pueda deslizar a mano.
+function useAutoScroll(ref, itemCount) {
+  useEffect(() => {
+    const track = ref.current;
+    if (!track || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    track.classList.add('is-moving');
+    const speed = 35; // píxeles por segundo
+    let position = track.scrollLeft, previous = null, frame = 0, resumeAt = 0, hovered = false, touching = false;
+    const step = time => {
+      const elapsed = previous === null ? 0 : Math.min(time - previous, 100);
+      previous = time;
+      const first = track.children[0], clone = track.children[itemCount];
+      track.classList.remove('is-static');
+      const loop = clone.offsetLeft - first.offsetLeft;
+      // Si todas las marcas caben en pantalla no hay nada que desplazar.
+      track.classList.toggle('is-static', loop <= track.clientWidth);
+      if (Math.abs(track.scrollLeft - position) > 2) { position = track.scrollLeft; resumeAt = time + 1500; }
+      if (loop > track.clientWidth && !hovered && !touching && !track.querySelector(':focus-visible') && time >= resumeAt) {
+        position = (position + speed * elapsed / 1000) % loop;
+        track.scrollLeft = position;
+      }
+      frame = requestAnimationFrame(step);
+    };
+    const enter = event => { if (event.pointerType === 'mouse') hovered = true; };
+    const leave = () => { hovered = false; };
+    const touchStart = () => { touching = true; };
+    const touchEnd = () => { touching = false; resumeAt = performance.now() + 1500; };
+    const listeners = [['pointerenter', enter], ['pointerleave', leave], ['touchstart', touchStart], ['touchend', touchEnd], ['touchcancel', touchEnd]];
+    listeners.forEach(([type, handler]) => track.addEventListener(type, handler, { passive: true }));
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      listeners.forEach(([type, handler]) => track.removeEventListener(type, handler));
+      track.classList.remove('is-moving', 'is-static');
+    };
+  }, [ref, itemCount]);
+}
+function BrandStrip({ brands, onSelect }) {
+  const trackRef = useRef(null);
+  useAutoScroll(trackRef, brands.length);
+  if (!brands.length) return null;
+  // La segunda copia solo sirve para que el bucle no tenga cortes.
+  const card = (brand, isClone) => <button className={isClone ? 'brand-card brand-card-clone' : 'brand-card'} type="button" key={isClone ? `copy-${brand.name}` : brand.name} aria-hidden={isClone || undefined} tabIndex={isClone ? -1 : undefined} onClick={() => onSelect(brand.name)}>{brand.imageUrl ? <img className="brand-image" src={brand.imageUrl} alt={`Productos ${brand.name}`} /> : <span className="brand-monogram">{brand.name.slice(0, 2).toUpperCase()}</span>}<strong>{brand.name}</strong><small>{brand.count} productos</small></button>;
+  return <section className="brand-section" aria-labelledby="brand-section-title"><div className="section-head"><div><p className="section-kicker">Marcas destacadas</p><h2 id="brand-section-title">Nuestras marcas</h2></div><button className="text-link" type="button" onClick={() => document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' })}>Ver todas las marcas →</button></div><div className="brand-grid" ref={trackRef}>{brands.map(brand => card(brand, false))}{brands.map(brand => card(brand, true))}</div></section>;
+}
 function CatalogFilters({ brands, categories, selectedBrands, selectedCategories, priceMax, priceLimit, onBrandChange, onCategoryChange, onPriceChange, onClear }) { const [open, setOpen] = useState(false); return <aside onClick={event => { if (open && event.target === event.currentTarget) setOpen(false); }} className={`catalog-sidebar ${open ? 'is-open' : ''}`} aria-label="Filtros del catálogo"><button className="mobile-filter-toggle" type="button" onClick={() => setOpen(value => !value)} aria-expanded={open}>Filtros <span>{open ? '−' : '+'}</span></button><div className="catalog-sidebar-content"><div className="filter-heading"><h3>Filtrar por</h3>{(selectedBrands.length || selectedCategories.length || priceMax < priceLimit) > 0 && <button type="button" onClick={onClear}>Limpiar</button>}</div><fieldset><legend>Marca</legend>{brands.map(brand => <label className="filter-option" key={brand.name}><input type="checkbox" checked={selectedBrands.includes(brand.name)} onChange={() => onBrandChange(brand.name)} /><span>{brand.name}</span><small>({brand.count})</small></label>)}</fieldset><fieldset><legend>Categoría</legend>{categories.map(category => <label className="filter-option" key={category.id}><input type="checkbox" checked={selectedCategories.includes(category.id)} onChange={() => onCategoryChange(category.id)} /><span>{category.name}</span></label>)}</fieldset><fieldset className="price-filter"><legend>Precio</legend><input type="range" min="0" max={priceLimit} step="1000" value={priceMax} onChange={event => onPriceChange(Number(event.target.value))} /><div className="price-range-values"><span>{money(0)}</span><span>{money(priceMax)}</span></div></fieldset></div></aside>; }
 function assetUrl(value) { if (!value || value.startsWith('data:')) return value; const path = value.startsWith('http') ? new URL(value).pathname : value; if (optimizedAssetMap[path]) return optimizedAssetMap[path]; if (value.startsWith('http')) return value; return value.startsWith('/uploads/') ? new URL(value, new URL(API, window.location.origin)).toString() : value; }
 const money = value => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(value);
